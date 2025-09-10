@@ -1,0 +1,501 @@
+<?php
+//$byear  = $budgetyear;
+$budgetyear_start = ($budgetyear-2);
+$byear_search = " AND p.project_byear BETWEEN '$budgetyear_start' AND '$budgetyear' ";
+$bureau = filter_input(INPUT_GET, 'bureau', FILTER_SANITIZE_STRING);
+
+
+if ($bureau != '') {
+
+    $stmt_data = $conn->prepare ("SELECT * FROM ".DB_PREFIX."cbureau WHERE flag = 1  AND org_id = '$logged_org_id' AND b_id = '$bureau' ");
+    $stmt_data->execute();	
+    $row = $stmt_data->fetch(PDO::FETCH_ASSOC);
+    $bureau_name = $row['b_title'];
+
+    $bureau_search = " AND p.bureau_id = '$bureau'   ";
+}else{
+    $bureau_name = "ทุกหน่วยงาน";
+}
+
+?>
+		<!--begin::Card-->
+		<div class="card card-custom gutter-b example example-compact">
+			<div class="card-header">
+				<h3 class="card-title">
+                DASHBOARD ปีงบ <?php echo ($budgetyear_th-2)." ถึงปี ".$budgetyear_th;?>
+				</h3>
+				<div class="card-toolbar">
+					<!-- <div class="example-tools justify-content-center">
+						<span class="example-toggle" data-toggle="tooltip" title="View code"></span>
+						<span class="example-copy" data-toggle="tooltip" title="Copy code"></span>
+					</div> -->
+
+                    <div class="example-tools justify-content-center">
+						<a href="#ModalByear" data-toggle="modal"  class="btn btn-success btn-sm font-weight-bold mr-2" title="เปลี่ยนปีงบ"><i class="fas fa-retweet" title="เปลี่ยนปีงบ" data-toggle="tooltip"></i>เปลี่ยนปีงบ</a>
+
+                        <!-- <a href="views/healthcare/healthcare-main-excel.php?projectdate=<?php echo $service_date; ?>&servicetype=<?php echo $service_type; ?>&search=<?php echo $search;?>&act=export" target="_blank" class="btn btn-info btn-sm font-weight-bold mr-2" title="ส่งออกข้อมูล Excel"><i class="fas fa-download " title="ส่งออกข้อมูล Excel" data-toggle="tooltip"></i> ส่งออกข้อมูล</a> -->
+					</div>
+				</div>
+			</div>
+
+
+	<div class="card-body">
+
+    <?php
+	// $numb_project_all = $conn->query("SELECT count(1) FROM ".DB_PREFIX."project p WHERE p.flag = '1' AND p.project_byear = '$budgetyear' ")->fetchColumn();
+    // $numb_project_all = number_format($numb_project_all,0,".",",");
+    // $numb_project_approve = $conn->query("SELECT count(1) FROM ".DB_PREFIX."project p WHERE p.flag = '1' AND p.project_byear = '$budgetyear' AND p.project_approve = '2' ")->fetchColumn();
+
+
+
+    $stmt_data = $conn->prepare ("SELECT COUNT(1) AS project_all
+    ,SUM(if(p.project_approve = '2',1,0)) AS project_approve
+    ,SUM(if(p.project_purchase = '1',1,0)) AS project_purchase
+    FROM project p 
+    WHERE p.flag = '1' $byear_search ");
+    $stmt_data->execute();	
+    $row = $stmt_data->fetch(PDO::FETCH_ASSOC);
+    $numb_project_all = number_format($row['project_all'],0,".",",");
+    @$numb_project_approve = number_format($row['project_approve'],0,".",",");
+    
+    @$num_project_purchase = number_format($row['project_purchase'],0,".",",");
+    @$num_project_purchase_wait = number_format($row['project_approve']-$row['project_purchase'],0,".",",");
+    @$sum_project_approve_percent = number_format((($row['project_purchase']/$row['project_approve'])*100),2,".",",");
+
+
+
+    $stmt_data = $conn->prepare ("SELECT SUM(budget_approve) AS budget_approve,SUM(budget_balance) AS budget_balance FROM ".DB_PREFIX."project p
+        WHERE p.flag = '1' $byear_search ");
+    $stmt_data->execute();	
+    $row = $stmt_data->fetch(PDO::FETCH_ASSOC);
+
+    $sum_budget_approve = number_format($row['budget_approve'],2,".",",");
+
+    $sum_budget_balance = number_format($row['budget_balance'],2,".",",");
+
+
+    // $sum_purchase_approve = $conn->query("SELECT count(1) FROM ".DB_PREFIX."project p
+    // WHERE p.flag = '1' AND p.project_byear = '$budgetyear' AND p.project_purchase = '1'  ")->fetchColumn();
+
+
+    $stmt_data = $conn->prepare ("SELECT COUNT(1) AS project_all
+    ,SUM(if(p.purchase_approve = '1',1,0)) AS purchase_approve
+    ,SUM(if(p.purchase_approve IS NULL,1,0)) AS purchase_unapprove
+    FROM project p 
+    WHERE p.flag = '1' $byear_search AND p.project_purchase = '1' ");
+    $stmt_data->execute();	
+    $row = $stmt_data->fetch(PDO::FETCH_ASSOC);
+    @$sum_purchase_approve = number_format($row['project_all'],0,".",",");
+    @$sum_purchase_approve_success = number_format($row['purchase_approve'],0,".",",");
+    @$sum_purchase_approve_wait = number_format($row['project_all']-$row['purchase_approve'],0,".",",");
+    @$sum_purchase_approve_percent = number_format((($row['purchase_approve']/$row['project_all'])*100),2,".",",");
+
+
+    $stmt_data = $conn->prepare ("SELECT COUNT(1) AS project_all
+    ,SUM(if(p.supplies_approve = '1',1,0)) AS purchase_approve
+    ,SUM(if(p.supplies_approve IS NULL,1,0)) AS purchase_unapprove
+    FROM project p 
+    WHERE p.flag = '1' $byear_search AND p.project_purchase = '1'  AND p.purchase_approve = '1'  ");
+    $stmt_data->execute();	
+    $row = $stmt_data->fetch(PDO::FETCH_ASSOC);
+    @$sum_purchase = number_format($row['project_all'],0,".",",");
+    @$sum_purchase_success = number_format($row['purchase_approve'],0,".",",");
+    @$sum_purchase_wait = number_format($row['project_all']-$row['purchase_approve'],0,".",",");
+    @$sum_purchase_percent = number_format((($row['purchase_approve']/$row['project_all'])*100),2,".",",");
+
+
+
+    $stmt_data = $conn->prepare ("SELECT COUNT(1) AS project_all
+    ,SUM(if(p.contract_approve = '1',1,0)) AS purchase_approve
+    ,SUM(if(p.contract_approve IS NULL,1,0)) AS purchase_unapprove
+    FROM project p 
+    WHERE p.flag = '1' $byear_search AND p.project_purchase = '1'  AND p.purchase_approve = '1'  AND p.supplies_approve = '1'  ");
+    $stmt_data->execute();	
+    $row = $stmt_data->fetch(PDO::FETCH_ASSOC);
+    @$sum_receive = number_format($row['project_all'],0,".",",");
+    @$sum_receive_success = number_format($row['purchase_approve'],0,".",",");
+    @$sum_receive_wait = number_format($row['project_all']-$row['purchase_approve'],0,".",",");
+    @$sum_receive_percent = number_format((($row['purchase_approve']/$row['project_all'])*100),2,".",",");
+
+
+
+
+    // $sum_purchase = $conn->query("SELECT count(1) FROM ".DB_PREFIX."project p
+    // WHERE p.flag = '1' AND p.project_byear = '$budgetyear' AND p.project_purchase = '1' AND p.purchase_approve = '1'   ")->fetchColumn();
+
+    // $sum_receive = $conn->query("SELECT count(1) FROM ".DB_PREFIX."project p
+    // WHERE p.flag = '1' AND p.project_byear = '$budgetyear' AND p.project_purchase = '1' AND p.purchase_approve = '1' AND p.supplies_approve = '1'   ")->fetchColumn();
+
+    // $sum_finance = $conn->query("SELECT count(1) FROM ".DB_PREFIX."project p
+    // WHERE p.flag = '1' AND p.project_byear = '$budgetyear' AND p.project_purchase = '1' AND p.purchase_approve = '1' AND p.supplies_approve = '1' AND p.contract_approve = '1'   ")->fetchColumn();
+
+    $stmt_data = $conn->prepare ("SELECT COUNT(1) AS project_all
+    ,SUM(if(p.contract_approve = '1',1,0)) AS purchase_approve
+    ,SUM(if(p.contract_approve IS NULL,1,0)) AS purchase_unapprove
+    FROM project p 
+    WHERE p.flag = '1' $byear_search AND p.project_purchase = '1'  AND p.purchase_approve = '1'  AND p.supplies_approve = '1' AND p.contract_approve = '1'  ");
+    $stmt_data->execute();	
+    $row = $stmt_data->fetch(PDO::FETCH_ASSOC);
+    @$sum_finance = number_format($row['project_all'],0,".",",");
+    @$sum_finance_success = number_format($row['purchase_approve'],0,".",",");
+    @$sum_finance_wait = number_format($row['purchase_unapprove'],0,".",",");
+    @$sum_finance_percent = number_format((($row['purchase_approve']/$row['project_all'])*100),2,".",",");
+
+	?>
+
+	<!-- <div class="row">
+							
+                            <div class="col-xl-2">
+                                    <div class="card card-custom gutter-b" style="height: 150px">
+                                        <div class="card-body">
+                                            <span class="svg-icon svg-icon-3x svg-icon-success"><i class="fas fa-tags fa-3x text-success"></i></span>
+                                            <div class="text-dark font-weight-bolder font-size-h2 mt-3"><?php echo $numb_project_all;?></div>
+                                            <a href="#" class="text-muted text-hover-primary font-weight-bold font-size-lg mt-1">โครงการทั้งหมด</a>
+                                        </div>
+                                    </div>
+                            </div>
+
+
+                                        <div class="col-xl-3">
+
+                                        <div class="card card-custom gutter-b" style="height: 150px">
+                                                <div class="card-body">
+                                                    <h4 class="card-title">อนุมัติโครงการ</h4>
+                                                        <div class="text-end">
+                                                            <h4 class="font-light mb-0"><i class="ti-arrow-up text-success"></i> <?php echo $numb_project_approve;?> โครงการ</h4>
+                                                            <span class="text-muted"> รออนุมัติจัดซื้อจัดจ้าง <?php echo $num_project_purchase_wait;?> โครงการ</span>
+                                                        </div>
+                                                        <span class="text-success"><?php echo $sum_project_approve_percent;?> %</span>
+                                                        <div class="progress">
+                                                            <div class="progress-bar bg-success" role="progressbar"
+                                                                style="width: <?php echo $sum_project_approve_percent;?>%; height: 13px;" aria-valuenow="0" aria-valuemin="0"
+                                                                aria-valuemax="100"></div>
+                                                        </div>
+                                                </div>
+                                            </div>
+
+                                        </div>
+
+							
+
+                        </div>  -->
+
+                     
+
+                            <div class="row">
+
+                            <div class="col-xl-4">
+
+<div class="card card-custom gutter-b" style="height: 150px">
+        <div class="card-body">
+            <h4 class="card-title"> (1) โครงการทั้งหมด</h4>
+                <div class="text-end">
+                    <h4 class="font-light mb-0"><i class="ti-arrow-up text-success"></i> <?php echo $numb_project_approve;?> โครงการ</h4>
+                    <span class="text-muted"> รออนุมัติจัดซื้อจัดจ้าง <?php echo $num_project_purchase_wait;?> โครงการ</span>
+                </div>
+                <span class="text-success"><?php echo $sum_project_approve_percent;?> %</span>
+                <div class="progress">
+                    <div class="progress-bar bg-success" role="progressbar"
+                        style="width: <?php echo $sum_project_approve_percent;?>%; height: 13px;" aria-valuenow="0" aria-valuemin="0"
+                        aria-valuemax="100"></div>
+                </div>
+        </div>
+    </div>
+
+</div>
+
+                                        <div class="col-xl-4">
+
+                                        <div class="card card-custom gutter-b" style="height: 150px">
+                                                <div class="card-body">
+                                                    <h4 class="card-title">(2) อนุมัติจัดซื้อจัดจ้าง</h4>
+                                                        <div class="text-end">
+                                                            <h4 class="font-light mb-0"><i class="ti-arrow-up text-success"></i> <?php echo $sum_purchase_approve;?> โครงการ</h4>
+                                                            <span class="text-muted">รออนุมัติ <?php echo $sum_purchase_approve_wait;?> โครงการ</span>
+                                                        </div>
+                                                        <span class="text-success"><?php echo $sum_purchase_approve_percent;?> %</span>
+                                                        <div class="progress">
+                                                            <div class="progress-bar bg-success" role="progressbar"
+                                                                style="width: <?php echo $sum_purchase_approve_percent;?>%; height: 13px;" aria-valuenow="0" aria-valuemin="0"
+                                                                aria-valuemax="100"></div>
+                                                        </div>
+                                                </div>
+                                            </div>
+
+                                        </div>
+
+                                        <div class="col-xl-4">
+
+                                        <div class="card card-custom gutter-b" style="height: 150px">
+                                                <div class="card-body">
+                                                    <h4 class="card-title">(3) จัดซื้อจัดจ้าง</h4>
+                                                        <div class="text-end">
+                                                            <h4 class="font-light mb-0"><i class="ti-arrow-up text-success"></i> <?php echo $sum_purchase;?> โครงการ</h4>
+                                                            <span class="text-muted">รออนุมัติ <?php echo $sum_purchase_wait;?> โครงการ</span>
+                                                        </div>
+                                                        <span class="text-success"><?php echo $sum_purchase_percent;?> %</span>
+                                                        <div class="progress">
+                                                            <div class="progress-bar bg-success" role="progressbar"
+                                                                style="width: <?php echo $sum_purchase_percent;?>%; height: 13px;" aria-valuenow="0" aria-valuemin="0"
+                                                                aria-valuemax="100"></div>
+                                                        </div>
+                                                </div>
+                                            </div>
+
+                                        </div>
+
+                                        <div class="col-xl-4">
+
+                                        <div class="card card-custom gutter-b" style="height: 150px">
+                                                <div class="card-body">
+                                                    <h4 class="card-title">(4) ดำเนินการตรวจรับ</h4>
+                                                        <div class="text-end">
+                                                            <h4 class="font-light mb-0"><i class="ti-arrow-up text-success"></i> <?php echo $sum_receive;?> โครงการ</h4>
+                                                            <span class="text-muted">รออนุมัติ <?php echo $sum_receive_wait;?> โครงการ</span>
+                                                        </div>
+                                                        <span class="text-success"><?php echo $sum_receive_percent;?> %</span>
+                                                        <div class="progress">
+                                                            <div class="progress-bar bg-success" role="progressbar"
+                                                                style="width: <?php echo $sum_receive_percent;?>%; height: 13px;" aria-valuenow="0" aria-valuemin="0"
+                                                                aria-valuemax="100"></div>
+                                                        </div>
+                                                </div>
+                                            </div>
+
+                                        </div>
+
+                                        <div class="col-xl-4">
+
+                                        <div class="card card-custom gutter-b" style="height: 150px">
+                                                <div class="card-body">
+                                                    <h4 class="card-title">(5) การเงิน</h4>
+                                                        <div class="text-end">
+                                                            <h4 class="font-light mb-0"><i class="ti-arrow-up text-success"></i> <?php echo $sum_finance;?> โครงการ</h4>
+                                                            <span class="text-muted">&nbsp;</span>
+                                                        </div>
+                                                        <span class="text-success"><?php echo $sum_finance_percent;?> %</span>
+                                                        <div class="progress">
+                                                            <div class="progress-bar bg-success" role="progressbar"
+                                                                style="width: <?php echo $sum_finance_percent;?>%; height: 13px;" aria-valuenow="0" aria-valuemin="0"
+                                                                aria-valuemax="100"></div>
+                                                        </div>
+                                                </div>
+                                            </div>
+
+                                        </div>
+
+
+
+
+                                        <div class="col-xl-4">
+                                    <div class="card card-custom gutter-b" style="height: 150px">
+                                        <div class="card-body">
+                                            <span class="svg-icon svg-icon-3x svg-icon-success"><i class="fas fa-file-invoice-dollar fa-3x text-success"></i></span>
+                                            <div class="text-dark font-weight-bolder font-size-h3 mt-3"><?php echo $sum_budget_approve;?></div>
+                                            <a href="#" class="text-muted text-hover-primary font-weight-bold font-size-lg mt-1">งบอนุมัติ</a>
+                                        </div>
+                                    </div>
+                            </div>
+
+    
+
+
+                 
+
+				</div>
+
+
+<br>
+<div class="row">
+
+				<div class="col-lg-12 col-xxl-12">
+                <?php
+
+$numb_data = $conn->query("SELECT count(1) FROM (SELECT wt.*,COUNT(p.project_id) AS project_count
+,sum(p.budget_approve) AS budget_approve
+,sum(p.budget_balance) AS budget_balance
+FROM cwork_type wt 
+LEFT JOIN project p  ON wt.w_id = p.worktype_id
+WHERE p.flag = '1' $byear_search AND wt.flag = '1'
+GROUP BY wt.w_id)t ")->fetchColumn();
+
+?>
+
+<h4 class="card-title">สรุปจำนวนโครงการ (แยกตามงาน)</h4>
+<hr>
+
+
+<form class="form" enctype="multipart/form-data" method="GET">
+    <input type="hidden" class="form-control"  name="act"  value="search"/>
+    <input type="hidden" class="form-control"  name="module"  value="<?php echo $module;?>"/>
+    <input type="hidden" class="form-control"  name="page"  value="main"/>
+
+    <div class="form-group row">
+
+
+            <div class="col-lg-3">
+                <label>หน่วยงาน</label>
+                <div class="input-group">
+                <select class="form-control " name="bureau" id="bureau" >
+                                <option value="" <?php if($bureau == ''){echo "selected";}?> >ทั้งหมด</option>
+                         
+                                <?php
+                                $roleid = array('1', '2', '9'); // admin
+                                if (in_array($logged_user_role_id, $roleid)){
+                                        $bureauid = "";
+                                }else{
+                                        $bureauid = " AND b_id = '$logged_dept_id' ";
+                                }
+				
+					$stmt_user_role = $conn->prepare("SELECT * FROM ".DB_PREFIX."cbureau WHERE flag = 1  AND org_id = '$logged_org_id' $bureauid ");
+					$stmt_user_role->execute();		
+					while ($row = $stmt_user_role->fetch(PDO::FETCH_ASSOC))
+						{
+						$id_selected = $row['b_id'];
+						$title_selected = stripslashes($row['b_title']);
+						?>
+						<option value="<?php echo $id_selected;?>" <?php if($bureau == $id_selected ){echo "selected";} ?>><?php echo $title_selected;?></option>
+						<?php
+						}
+					?>
+                    </select>
+                    <div class="input-group-append">
+								<button class="btn btn-primary" type="submit" ><i class="fas fa-search"></i></button>
+							</div>
+						</div>
+             </div>
+
+   
+
+
+             <!-- <div class="col-lg-3">
+				<label>ชื่อโครงการ</label>
+				<div class="input-group">
+							<input type="text" class="form-control" placeholder="ชื่อโครงการ"  name="search" id="search"  value="<?php echo $search;?>"/>
+							<div class="input-group-append">
+								<button class="btn btn-primary" type="submit" ><i class="fas fa-search"></i></button>
+							</div>
+						</div>
+			</div> -->
+
+            </div>
+
+    </form> 
+
+
+
+
+
+
+<?php
+
+
+$stmt_data = $conn->prepare ("SELECT wt.*
+,COUNT(p.project_id) AS project_count
+,sum(p.budget_approve) AS budget_approve
+,sum(p.budget_balance) AS budget_balance
+,sum(t.p_payment) AS budget_used
+FROM cwork_type wt 
+LEFT JOIN project p  ON wt.w_id = p.worktype_id
+LEFT JOIN (
+SELECT pm.project_id,SUM(pm.payment_amount) AS p_payment
+FROM project_payment pm  
+LEFT JOIN project p ON pm.project_id = p.project_id
+WHERE pm.flag = '1'  AND p.flag = '1'
+GROUP BY pm.project_id
+)t ON p.project_id = t.project_id
+WHERE p.flag = '1' $byear_search AND wt.flag = '1' $bureau_search
+GROUP BY wt.w_id
+$max");
+$stmt_data->execute();		
+
+
+?>
+
+
+
+<div class="table-responsive">
+<table class="table table-hover table-strip" id="tbData" style="margin-top: 0px !important">
+<thead>
+<tr>
+                <th class="text-center">ลำดับ</th>
+                <th>หน่วยงาน</th>
+                <th>งาน</th>
+                <th class="text-center">จำนวนโครงการ</th>
+                <th class="text-right">งบประมาณอนุมัติ</th>
+                 <th class="text-right">งบประมาณใช้ไป</th>
+                 <th class="text-right">งบประมาณคงเหลือ</th>
+                <th class="text-center">ดู</th>	
+</tr>
+</thead>
+<tbody>
+    
+    <?php
+
+    $i  = 0;
+    $no = 1;
+    $no = $no * $Page_Start;
+    while ($row = $stmt_data->fetch(PDO::FETCH_ASSOC))
+    {
+        $i++;
+        $no++;
+        $w_id = $row['w_id'];
+        $projectid = $row['project_id'];
+        $projectid_enc = base64_encode($projectid);
+        $w_title = $row['w_title'];
+        $project_count = $row['project_count'];
+        $budget_approve = $row['budget_approve'];
+        $s_budget_approve +=$budget_approve;
+        
+        $budget_used = $row['budget_used'];
+        $s_budget_used +=$budget_used;
+
+
+        $budget_balance = $row['budget_approve']-$row['budget_used'];
+        $s_budget_balance +=$budget_balance;
+        $s_project_count +=$project_count;
+
+       
+
+        ?>
+        <tr>
+                    <td class="text-center"><?php echo $no;?></td>
+                    <td class="text-left"><?php echo $bureau_name;?></td>
+                    <td class="text-left"><?php echo $w_title;?></td>
+                    <td class="text-center"><?php echo $project_count;?></td>
+                    <td class="text-right"><?php echo number_format($budget_approve,2);?></td>
+                    <td class="text-right"><?php echo number_format($budget_used,2);?></td>
+                    <td class="text-right"><?php echo number_format($budget_balance,2);?></td>
+                    <td class="text-center"><a href="../index.php?act=search&module=&page=main&worktype=<?php echo $w_id;?>&expenses_group=&expenses_type=&search=" target="_blank"><i class="fas fa-clipboard-list text-danger"></i></a></td>
+            
+        </tr>
+
+    <?php 
+    } // end while
+    ?>
+    </tbody>
+    <tfoot>
+    <tr>
+                  
+                    <td class="text-right" colspan="3">รวมทั้งหมด</td>
+                    <td class="text-center" ><?php echo $s_project_count;?></td>
+                    <td class="text-right"><?php echo number_format($s_budget_approve,2);?></td>
+                    <td class="text-right"><?php echo number_format($s_budget_used,2);?></td>
+                   <td class="text-right"><?php echo number_format($s_budget_balance,2);?></td>
+                    <td class="text-center"><a href="index.php?act=search&module=&page=main&worktype=&expenses_group=&expenses_type=&search="><i class="fas fa-clipboard-list text-danger"></i></a></td>
+            
+        </tr>
+
+    </tfoot>
+    </table>
+</div>
+
+		
+	
+
+</div>
+
+
+</div>
+<!--end::Card-->
+
